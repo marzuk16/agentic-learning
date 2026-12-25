@@ -44,3 +44,6 @@ Thumbs.db
 # Local data and notebooks outputs
 .notebooks_cache/
 *.ipynb_checkpoints/
+
+# ...but keep the template
+!.env.example

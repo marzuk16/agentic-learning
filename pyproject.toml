@@ -4,64 +4,74 @@ version = "0.1.0"
 description = "Production Agentic AI Engineering Platform"
 requires-python = ">=3.12"
 
+# Everything the application needs to start.
 dependencies = [
-    # Common
+    # Configuration
     "pydantic",
     "pydantic-settings",
-    "python-dotenv",
-    "sentence-transformers>=5.6.1",
-]
-
-[tool.uv]
-# Install every dependency group by default, so a bare `uv run`/`uv sync`
-# doesn't prune the api/database/llm/ingestion packages out of .venv.
-default-groups = "all"
-
-[dependency-groups]
-
-# Local LLM & Prompt Engineering
-llm = [
-    "openai>=2.46.0",
-    "mlx>=0.32.0",
-    "mlx-lm>=0.31.3",
-    "tiktoken>=0.13.0",
-]
-
-# RAG & Agent Framework
-ai = [
-    "langchain",
-    "langgraph",
-]
-
-# REST API
-api = [
+    # API
     "fastapi",
     "uvicorn[standard]",
     "python-multipart",
-]
-
-# Database
-database = [
+    # LLM (OpenAI-compatible client; talks to the local MLX server)
+    "openai>=2.46.0",
+    # Agent orchestration
+    "langgraph",
+    # Database / cache
     "sqlalchemy",
     "psycopg[binary]",
     "pgvector",
     "redis",
-]
-
-# PDF / Document Processing
-ingestion = [
+    # RAG
     "pymupdf",
+    "sentence-transformers>=5.6.1",
 ]
 
-# Embedding Models
-embedding = [
-    "sentence-transformers",
+[dependency-groups]
+
+# Local LLM runtime: only needed to run `mlx_lm.server` on Apple Silicon.
+mlx = [
+    "mlx-lm>=0.31.3",
 ]
 
-# Development
 dev = [
     "pytest",
+    "httpx",
     "ruff",
     "mypy",
-    "sqlparse",
 ]
+
+[tool.uv]
+# The app is run from the repository root, not installed as a wheel.
+package = false
+default-groups = ["dev", "mlx"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "integration: needs live services (Postgres, MLX server); deselected by default",
+]
+addopts = "-m 'not integration'"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency markers are meant to be called in argument defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File"]
+
+[tool.mypy]
+files = ["app"]
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["fitz.*", "pgvector.*", "sentence_transformers.*"]
+ignore_missing_imports = true
