@@ -22,8 +22,13 @@ pytestmark = pytest.mark.integration
 
 
 @pytest.fixture(scope="module")
-def settings() -> Settings:
-    return Settings(_env_file=".env")
+def settings() -> Iterator[Settings]:
+    # tests/conftest.py puts a placeholder DATABASE_URL in the environment for
+    # the unit tests, and environment variables win over `.env`. Remove it so
+    # the real value from `.env` is used here.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.delenv("DATABASE_URL")
+        yield Settings(_env_file=".env")
 
 
 @pytest.fixture

@@ -7,18 +7,19 @@ and scripts build their own.
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 
 
 def build_engine(settings: Settings) -> Engine:
-    return create_engine(
-        settings.database_url.get_secret_value(),
-        echo=settings.database_echo,
-        pool_pre_ping=True,
-    )
+    url = make_url(settings.database_url.get_secret_value())
+    if url.drivername == "postgresql":
+        # A bare "postgresql://" URL makes SQLAlchemy look for psycopg2.
+        # This project installs psycopg 3, so select it explicitly.
+        url = url.set(drivername="postgresql+psycopg")
+    return create_engine(url, echo=settings.database_echo, pool_pre_ping=True)
 
 
 def build_session_factory(engine: Engine) -> sessionmaker[Session]:
