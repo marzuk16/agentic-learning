@@ -34,9 +34,14 @@ What works today:
              └──► infrastructure.database     llm.openai_compatible
                           │                             │
                           └────────► core ◄─────────────┘
+                                       │
+                                       ▼
+                                    common
 ```
 
-- **`core`** has no dependencies on the rest of the app: settings, exceptions, logging.
+- **`common`** is shared by everything and imports nothing else from the app:
+  enums, constants, exceptions, the response envelope and the trace-ID middleware.
+- **`core`** depends only on `common`: settings and logging.
 - **`llm`** defines the `LLMClient` interface. Agents and services depend on the
   interface only; `llm/factory.py` picks the provider from `LLM_PROVIDER`.
 - **`agents`** are a system prompt, an output schema and a `run` method. They do
@@ -49,16 +54,27 @@ What works today:
   long-lived objects are built once at startup in `app/main.py`, services are
   assembled per request, and routes receive them ready to use.
 
-Errors derive from `AppError` and are translated to HTTP in one place
-(`app/main.py`): LLM unreachable is 503, LLM timeout 504, LLM error 502,
-a PDF with no text 422.
+Errors derive from `AppError`. Each one declares an error code, which carries
+its HTTP status, and they are turned into responses in one place
+(`app/common/exceptions/handlers.py`): invalid input is the standard 422, and
+application failures use their own statuses, such as 470 for a PDF with no
+text and 572 for an unreachable LLM.
+
+The layout rules and the response envelope are described in
+[docs/architecture.md](docs/architecture.md).
 
 ## Project structure
 
 ```text
 app/
-├── main.py                    # app factory, lifespan, error handlers
-├── core/                      # config.py, exceptions.py, logging.py
+├── main.py                    # app factory, lifespan
+├── common/
+│   ├── enums/                 # every enum, one file per concern
+│   ├── constants/             # routes.py, limits.py, messages.py, http.py, units.py
+│   ├── exceptions/            # base.py, llm.py, rag.py, agents.py, database.py, handlers.py
+│   ├── responses/             # envelope.py
+│   └── middleware/            # trace_id.py
+├── core/                      # config.py, logging.py
 ├── llm/                       # base.py (interface), openai_compatible.py, factory.py
 ├── rag/                       # models, loaders, chunking, embeddings, prompts, services
 ├── agents/
@@ -75,7 +91,7 @@ app/
 ├── tools/                     # planned (README only)
 ├── mcp/                       # planned (README only)
 ├── memory/                    # planned (README only)
-└── api/                       # dependencies.py, schemas.py, routes/
+└── api/                       # dependencies.py, dto/requests, dto/responses, routes/
 scripts/create_tables.py
 tests/unit/                    # no network, database or model needed
 tests/integration/             # real Postgres and MLX server
@@ -146,6 +162,16 @@ make run                # http://127.0.0.1:8000, interactive docs at /docs
 | `POST /search` | Similarity search: `{"query": "...", "limit": 5}` |
 | `POST /chat/stream` | Answer from ingested documents, streamed: `{"question": "..."}` |
 | `POST /workflows/plan-review` | Plan and review: `{"request": "..."}` |
+
+Every JSON endpoint answers in one envelope; `/chat/stream` is plain text.
+
+```text
+success:  {"data": ..., "meta": {"page": null}}
+error:    {"meta": {"error": {"code": "EMPTY_DOCUMENT", "message": "...", "trace_id": "..."}}}
+```
+
+The trace ID is also returned in the `X-Trace-Id` header and written on every
+log line of that request.
 
 ```bash
 curl -F "file=@paper.pdf" localhost:8000/documents/upload

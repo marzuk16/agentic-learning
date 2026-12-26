@@ -21,8 +21,12 @@ from langgraph.types import Checkpointer
 from app.agents.base import AgentResult
 from app.agents.planner.agent import PlannerAgent
 from app.agents.reviewer.agent import ReviewerAgent
-from app.core.exceptions import AgentOutputError
-from app.workflows.state import PlanReviewState, StepTrace, WorkflowStatus
+from app.common.enums import StepOutcome, WorkflowStatus
+from app.common.exceptions import AgentOutputError
+from app.workflows.state import PlanReviewState, StepTrace
+
+_PLANNER_NODE = "planner"
+_REVIEWER_NODE = "reviewer"
 
 type PlanReviewGraph = CompiledStateGraph[PlanReviewState, None, PlanReviewState, PlanReviewState]
 
@@ -54,7 +58,7 @@ def build_plan_review_graph(
         return {
             "plan": result.output,
             "attempts": state.get("attempts", 0) + 1,
-            "trace": [_trace(planner.name, result, "planned")],
+            "trace": [_trace(planner.name, result, StepOutcome.PLANNED)],
         }
 
     def review_node(state: PlanReviewState) -> dict[str, Any]:
@@ -64,11 +68,11 @@ def build_plan_review_graph(
             result = reviewer.run(state["request"], plan)
         except AgentOutputError as error:
             return _failure(error)
-        outcome = "approved" if result.output.approved else "rejected"
+        outcome = StepOutcome.APPROVED if result.output.approved else StepOutcome.REJECTED
         return {"review": result.output, "trace": [_trace(reviewer.name, result, outcome)]}
 
     def after_plan(state: PlanReviewState) -> str:
-        return END if state.get("error") else "reviewer"
+        return END if state.get("error") else _REVIEWER_NODE
 
     def after_review(state: PlanReviewState) -> str:
         review = state.get("review")
@@ -76,14 +80,14 @@ def build_plan_review_graph(
             return END
         if state.get("attempts", 0) > max_revisions:
             return END
-        return "planner"
+        return _PLANNER_NODE
 
     graph = StateGraph(PlanReviewState)
-    graph.add_node("planner", plan_node)
-    graph.add_node("reviewer", review_node)
-    graph.add_edge(START, "planner")
-    graph.add_conditional_edges("planner", after_plan, ["reviewer", END])
-    graph.add_conditional_edges("reviewer", after_review, ["planner", END])
+    graph.add_node(_PLANNER_NODE, plan_node)
+    graph.add_node(_REVIEWER_NODE, review_node)
+    graph.add_edge(START, _PLANNER_NODE)
+    graph.add_conditional_edges(_PLANNER_NODE, after_plan, [_REVIEWER_NODE, END])
+    graph.add_conditional_edges(_REVIEWER_NODE, after_review, [_PLANNER_NODE, END])
     return graph.compile(checkpointer=checkpointer)
 
 
@@ -95,12 +99,14 @@ def run_plan_review(graph: PlanReviewGraph, request: str) -> PlanReviewState:
 
 def workflow_status(state: PlanReviewState) -> WorkflowStatus:
     if state.get("error"):
-        return "failed"
+        return WorkflowStatus.FAILED
     review = state.get("review")
-    return "approved" if review is not None and review.approved else "rejected"
+    if review is not None and review.approved:
+        return WorkflowStatus.APPROVED
+    return WorkflowStatus.REJECTED
 
 
-def _trace(agent: str, result: AgentResult[Any], outcome: str) -> StepTrace:
+def _trace(agent: str, result: AgentResult[Any], outcome: StepOutcome) -> StepTrace:
     return StepTrace(
         agent=agent,
         duration_ms=result.duration_ms,
@@ -117,7 +123,7 @@ def _failure(error: AgentOutputError) -> dict[str, Any]:
                 agent=error.agent,
                 duration_ms=error.duration_ms,
                 total_tokens=error.total_tokens,
-                outcome="invalid_output",
+                outcome=StepOutcome.INVALID_OUTPUT,
             )
         ],
     }

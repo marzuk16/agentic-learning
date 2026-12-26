@@ -6,8 +6,9 @@ import httpx
 import openai
 import pytest
 
-from app.core.config import LLMProvider, Settings
-from app.core.exceptions import LLMConnectionError, LLMResponseError, LLMTimeoutError
+from app.common.enums import LLMProvider
+from app.common.exceptions import LLMConnectionError, LLMResponseError, LLMTimeoutError
+from app.core.config import Settings
 from app.llm.base import Message, TokenUsage
 from app.llm.factory import create_llm_client
 from app.llm.openai_compatible import OpenAICompatibleClient

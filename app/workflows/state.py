@@ -1,12 +1,11 @@
 """State shared by the nodes of the plan-review workflow."""
 
 import operator
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, TypedDict
 
 from app.agents.planner.schemas import Plan
 from app.agents.reviewer.schemas import Review
-
-WorkflowStatus = Literal["approved", "rejected", "failed"]
+from app.common.enums import StepOutcome
 
 
 class StepTrace(TypedDict):
@@ -15,7 +14,7 @@ class StepTrace(TypedDict):
     agent: str
     duration_ms: int
     total_tokens: int | None
-    outcome: str
+    outcome: StepOutcome
 
 
 class WorkflowError(TypedDict):

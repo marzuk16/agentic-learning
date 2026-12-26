@@ -5,12 +5,13 @@ import fitz
 import pytest
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import EmptyDocumentError, LLMConnectionError
+from app.common.enums import ContentType
+from app.common.exceptions import EmptyDocumentError, LLMConnectionError
 from app.infrastructure.database.models import Chunk
 from app.infrastructure.database.repositories import ChunkRepository
 from app.rag.chunking import SlidingWindowChunker
 from app.rag.loaders import Loader, PDFLoader
-from app.rag.models import ContentType, ContentUnit, LoadedDocument
+from app.rag.models import ContentUnit, LoadedDocument
 from app.rag.services import IngestionService, RAGService, SearchService
 from tests.fakes import FakeEmbeddingService, FakeLLMClient
 

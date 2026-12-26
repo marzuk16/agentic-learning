@@ -12,7 +12,10 @@ from typing import Any
 import openai
 from openai import OpenAI
 
-from app.core.exceptions import (
+from app.common.constants import messages as error_messages
+from app.common.constants.units import MS_PER_SECOND
+from app.common.enums import MessageRole
+from app.common.exceptions import (
     LLMConnectionError,
     LLMError,
     LLMResponseError,
@@ -55,7 +58,7 @@ class OpenAICompatibleClient(LLMClient):
             raise self._translate(error, started) from error
 
         if not completion.choices:
-            raise LLMResponseError("LLM returned no choices.")
+            raise LLMResponseError(error_messages.LLM_NO_CHOICES)
 
         usage = (
             TokenUsage(completion.usage.prompt_tokens, completion.usage.completion_tokens)
@@ -119,7 +122,7 @@ class OpenAICompatibleClient(LLMClient):
         thinking: bool,
     ) -> dict[str, Any]:
         payload = [{"role": m.role, "content": m.content} for m in messages]
-        if not thinking and self._no_think_directive and payload[-1]["role"] == "user":
+        if not thinking and self._no_think_directive and payload[-1]["role"] == MessageRole.USER:
             payload[-1]["content"] += f" {self._no_think_directive}"
         return {
             "model": self._model,
@@ -133,15 +136,15 @@ class OpenAICompatibleClient(LLMClient):
         translated: LLMError
         # APITimeoutError subclasses APIConnectionError, so it must be checked first.
         if isinstance(error, openai.APITimeoutError):
-            translated = LLMTimeoutError("LLM request timed out.")
+            translated = LLMTimeoutError(error_messages.LLM_TIMEOUT)
         elif isinstance(error, openai.APIConnectionError):
-            translated = LLMConnectionError(
-                "Could not reach the LLM endpoint. Is the model server running?"
-            )
+            translated = LLMConnectionError(error_messages.LLM_UNREACHABLE)
         elif isinstance(error, openai.APIStatusError):
-            translated = LLMResponseError(f"LLM endpoint returned HTTP {error.status_code}.")
+            translated = LLMResponseError(
+                error_messages.LLM_HTTP_ERROR.format(status=error.status_code)
+            )
         else:
-            translated = LLMResponseError("LLM request failed.")
+            translated = LLMResponseError(error_messages.LLM_REQUEST_FAILED)
 
         logger.warning(
             "llm.failed",
@@ -155,4 +158,4 @@ class OpenAICompatibleClient(LLMClient):
 
 
 def _elapsed_ms(started: float) -> int:
-    return round((time.perf_counter() - started) * 1000)
+    return round((time.perf_counter() - started) * MS_PER_SECOND)

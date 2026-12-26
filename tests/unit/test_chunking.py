@@ -1,7 +1,8 @@
 import pytest
 
+from app.common.enums import ContentType
 from app.rag.chunking import SlidingWindowChunker
-from app.rag.models import ContentType, ContentUnit, LoadedDocument
+from app.rag.models import ContentUnit, LoadedDocument
 
 
 def document(*pages: str) -> LoadedDocument:

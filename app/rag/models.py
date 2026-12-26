@@ -1,15 +1,9 @@
 """Plain data types passed between the RAG pipeline stages."""
 
 from dataclasses import dataclass, field
-from enum import StrEnum
 from typing import Any
 
-
-class ContentType(StrEnum):
-    PDF = "pdf"
-    DOCX = "docx"
-    MARKDOWN = "markdown"
-    TEXT = "text"
+from app.common.enums import ContentType
 
 
 @dataclass(slots=True)

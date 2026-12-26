@@ -6,19 +6,14 @@ the app, and pass `Settings` or plain values inward. Tests can build
 `Settings(_env_file=None, ...)` directly.
 """
 
-from enum import StrEnum
 from functools import lru_cache
 from typing import Self
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
-class LLMProvider(StrEnum):
-    """Known LLM backends. Each value maps to a builder in `app.llm.factory`."""
-
-    MLX = "mlx"
-    OPENAI = "openai"
+from app.common.constants.limits import MAX_SEARCH_RESULTS, MIN_SEARCH_RESULTS
+from app.common.enums import LLMProvider
 
 
 class Settings(BaseSettings):
@@ -65,7 +60,7 @@ class Settings(BaseSettings):
     # RAG
     chunk_size: int = Field(default=500, gt=0)
     chunk_overlap: int = Field(default=50, ge=0)
-    top_k: int = Field(default=5, ge=1, le=20)
+    top_k: int = Field(default=5, ge=MIN_SEARCH_RESULTS, le=MAX_SEARCH_RESULTS)
 
     # Workflows
     workflow_max_revisions: int = Field(default=2, ge=0, le=5)
