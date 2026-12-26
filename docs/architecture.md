@@ -49,16 +49,23 @@ error:    {"meta": {"error": {"code", "message", "fields", "trace_id"}}}
 
 | Situation | Status | Code |
 |---|---|---|
-| Input fails validation | 400 | `VALIDATION_FAILED` |
+| Malformed request | 400 | `BAD_REQUEST` |
 | Unknown path | 404 | `NOT_FOUND` |
 | Wrong method | 405 | `METHOD_NOT_ALLOWED` |
-| PDF with no extractable text | 422 | `EMPTY_DOCUMENT` |
-| LLM answered with an error | 502 | `LLM_RESPONSE_INVALID` |
-| Agent output could not be parsed | 502 | `AGENT_OUTPUT_INVALID` |
-| LLM unreachable | 503 | `LLM_UNAVAILABLE` |
-| Database unreachable | 503 | `DATABASE_UNAVAILABLE` |
-| LLM timed out | 504 | `LLM_TIMEOUT` |
+| Input fails validation | 422 | `VALIDATION_FAILED` |
 | Anything unexpected | 500 | `INTERNAL_ERROR` |
+| PDF with no extractable text | 470 | `EMPTY_DOCUMENT` |
+| Database unreachable | 570 | `DATABASE_UNAVAILABLE` |
+| Other LLM failure | 571 | `UPSTREAM_FAILED` |
+| LLM unreachable | 572 | `LLM_UNAVAILABLE` |
+| LLM timed out | 573 | `LLM_TIMEOUT` |
+| LLM answered with an error | 574 | `LLM_RESPONSE_INVALID` |
+| Agent output could not be parsed | 575 | `AGENT_OUTPUT_INVALID` |
+
+No two codes share a status. Generic failures use the standard HTTP status;
+application failures use a number from `CustomStatus` (47x for a request that
+cannot be processed as sent, 57x for a failed dependency). A test fails if a
+status is reused.
 
 - Code raises a named `AppError` subclass; only `handlers.py` builds error responses.
 - The HTTP status belongs to the `ErrorCode` member, so an exception declares only its code.
@@ -70,5 +77,5 @@ error:    {"meta": {"error": {"code", "message", "fields", "trace_id"}}}
 1. Add the path to `Routes` in `common/constants/routes.py`.
 2. Add the request and response models under `api/dto/`.
 3. Add the handler in `api/routes/`: parse, delegate to a service, return `ok(...)`.
-4. For a new failure, add an `ErrorCode` member with its status, and an `AppError` subclass.
+4. For a new failure, add a `CustomStatus` number, an `ErrorCode` member that uses it, and an `AppError` subclass.
 5. Test the success case and each failure in `tests/unit/test_api.py`.

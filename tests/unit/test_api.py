@@ -27,7 +27,7 @@ from app.api.dependencies import (
 from app.common.constants import Routes, messages
 from app.common.constants.http import TRACE_ID_HEADER
 from app.common.constants.limits import MAX_SEARCH_RESULTS
-from app.common.enums import ContentType, ErrorCode, HealthStatus, WorkflowStatus
+from app.common.enums import ContentType, CustomStatus, ErrorCode, HealthStatus, WorkflowStatus
 from app.common.exceptions import LLMConnectionError, LLMError, LLMResponseError, LLMTimeoutError
 from app.infrastructure.database.models import Chunk
 from app.main import create_app
@@ -96,7 +96,7 @@ def test_readiness_reports_database_state(api: Harness) -> None:
     api.session.execute.side_effect = OperationalError("SELECT 1", {}, Exception("refused"))
     response = api.client.get(Routes.HEALTH_READY)
 
-    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert response.status_code == CustomStatus.DATABASE_UNAVAILABLE
     assert error_of(response)["code"] == ErrorCode.DATABASE_UNAVAILABLE
 
 
@@ -120,7 +120,7 @@ def test_chat_rejects_empty_question(api: Harness) -> None:
 
     response = api.client.post(Routes.CHAT_STREAM, json={"question": ""})
 
-    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert response.status_code == ErrorCode.VALIDATION_FAILED.status
     assert error_of(response)["code"] == ErrorCode.VALIDATION_FAILED
 
 
@@ -129,15 +129,19 @@ def test_chat_rejects_empty_question(api: Harness) -> None:
     [
         (
             LLMConnectionError("server down"),
-            HTTPStatus.SERVICE_UNAVAILABLE,
+            CustomStatus.LLM_UNAVAILABLE,
             ErrorCode.LLM_UNAVAILABLE,
         ),
-        (LLMTimeoutError("too slow"), HTTPStatus.GATEWAY_TIMEOUT, ErrorCode.LLM_TIMEOUT),
-        (LLMResponseError("bad gateway"), HTTPStatus.BAD_GATEWAY, ErrorCode.LLM_RESPONSE_INVALID),
+        (LLMTimeoutError("too slow"), CustomStatus.LLM_TIMEOUT, ErrorCode.LLM_TIMEOUT),
+        (
+            LLMResponseError("bad gateway"),
+            CustomStatus.LLM_RESPONSE_INVALID,
+            ErrorCode.LLM_RESPONSE_INVALID,
+        ),
     ],
 )
 def test_chat_maps_llm_failures_to_http_errors(
-    api: Harness, error: LLMError, status: HTTPStatus, code: ErrorCode
+    api: Harness, error: LLMError, status: CustomStatus, code: ErrorCode
 ) -> None:
     api.stored_chunks()
     api.use_llm(error)
@@ -181,7 +185,7 @@ def test_search_validation_names_the_invalid_field(
 ) -> None:
     response = api.client.post(Routes.SEARCH, json=payload)
 
-    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert response.status_code == ErrorCode.VALIDATION_FAILED.status
     error = error_of(response)
     assert error["code"] == ErrorCode.VALIDATION_FAILED
     assert error["message"] == messages.VALIDATION_FAILED
@@ -211,7 +215,7 @@ def test_upload_of_a_pdf_without_text_is_rejected(api: Harness) -> None:
         files={"file": ("scan.pdf", pdf_bytes(None), "application/pdf")},
     )
 
-    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert response.status_code == CustomStatus.EMPTY_DOCUMENT
     error = error_of(response)
     assert error["code"] == ErrorCode.EMPTY_DOCUMENT
     assert "No extractable text" in error["message"]
@@ -250,15 +254,15 @@ def test_plan_review_reports_invalid_agent_output_as_failed(api: Harness) -> Non
     assert body["plan"] is None
 
 
-def test_plan_review_maps_llm_outage_to_503(api: Harness) -> None:
+def test_plan_review_reports_an_llm_outage(api: Harness) -> None:
     api.use_llm(LLMConnectionError("server down"))
 
     response = api.client.post(Routes.WORKFLOWS_PLAN_REVIEW, json={"request": "Ship"})
 
-    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert response.status_code == CustomStatus.LLM_UNAVAILABLE
 
 
-def test_database_outage_is_a_503_without_leaking_details(api: Harness) -> None:
+def test_database_outage_does_not_leak_details(api: Harness) -> None:
     api.use_llm()
     api.session.scalars.side_effect = OperationalError(
         "SELECT", {}, Exception("connection to postgresql://user:secret@db refused")
@@ -268,7 +272,7 @@ def test_database_outage_is_a_503_without_leaking_details(api: Harness) -> None:
         Routes.SEARCH, json={"query": "x"}
     )
 
-    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert response.status_code == CustomStatus.DATABASE_UNAVAILABLE
     error = error_of(response)
     assert error["code"] == ErrorCode.DATABASE_UNAVAILABLE
     assert error["message"] == messages.DATABASE_UNAVAILABLE

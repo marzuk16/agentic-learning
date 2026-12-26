@@ -56,8 +56,9 @@ What works today:
 
 Errors derive from `AppError`. Each one declares an error code, which carries
 its HTTP status, and they are turned into responses in one place
-(`app/common/exceptions/handlers.py`): LLM unreachable is 503, LLM timeout 504,
-LLM error 502, a PDF with no text 422, invalid input 400.
+(`app/common/exceptions/handlers.py`): invalid input is the standard 422, and
+application failures use their own statuses, such as 470 for a PDF with no
+text and 572 for an unreachable LLM.
 
 The layout rules and the response envelope are described in
 [docs/architecture.md](docs/architecture.md).
