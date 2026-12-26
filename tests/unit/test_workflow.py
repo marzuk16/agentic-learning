@@ -4,7 +4,7 @@ import pytest
 
 from app.agents.planner.agent import PlannerAgent
 from app.agents.reviewer.agent import ReviewerAgent
-from app.core.exceptions import LLMConnectionError, LLMError
+from app.common.exceptions import LLMConnectionError, LLMError
 from app.workflows.plan_review import build_plan_review_graph, run_plan_review, workflow_status
 from app.workflows.state import PlanReviewState
 from tests.fakes import FakeLLMClient

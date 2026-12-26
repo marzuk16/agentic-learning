@@ -10,13 +10,13 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.common.enums import ContentType
 from app.core.config import Settings
 from app.infrastructure.database.models import Chunk, Document
 from app.infrastructure.database.repositories import ChunkRepository, DocumentRepository
 from app.infrastructure.database.session import build_engine, build_session_factory
 from app.llm.base import Message
 from app.llm.factory import create_llm_client
-from app.rag.models import ContentType
 
 pytestmark = pytest.mark.integration
 

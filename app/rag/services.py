@@ -6,7 +6,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import EmptyDocumentError
+from app.common.exceptions import EmptyDocumentError
 from app.infrastructure.database.models import Chunk, Document
 from app.infrastructure.database.repositories import ChunkRepository, DocumentRepository
 from app.infrastructure.database.session import transaction

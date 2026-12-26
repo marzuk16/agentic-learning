@@ -1,0 +1,73 @@
+# Architecture conventions
+
+## Where shared things live
+
+Shared code is grouped by kind under `app/common/`.
+
+| Folder | Holds | Rule |
+|---|---|---|
+| `common/enums/` | Every enum | One file per concern, re-exported from `__init__.py` |
+| `common/constants/` | Route paths, limits, messages, header names | Plain `Final` values |
+| `common/exceptions/` | `AppError` and its subclasses, plus `handlers.py` | Each error declares `code` and `status` |
+| `common/responses/` | The response envelope | Used by every JSON endpoint |
+| `common/middleware/` | Trace ID | |
+| `api/dto/requests/` | Request bodies | One file per feature |
+| `api/dto/responses/` | Response payloads | One file per feature |
+
+Import rules:
+
+- `common/enums/` and `common/constants/` import nothing else from `app`.
+- `common/` never imports from a feature (`rag`, `agents`, `llm`, `workflows`, `api`).
+- `common/exceptions/__init__.py` does not import `handlers.py`, so code outside
+  the API never pulls in FastAPI.
+
+Agent output models (`Plan`, `Review`) stay with their agents. They describe
+what the LLM must return, not an API request or response.
+
+## No magic values
+
+A literal with a meaning gets a name.
+
+- A closed set of values that travels as text (JSON, database, config) is a `StrEnum`.
+- Any other fixed value is a named constant: shared ones in `common/constants/`,
+  ones used by a single module as a private constant at the top of that module.
+- HTTP statuses come from `http.HTTPStatus`.
+- Route paths come from `Routes`, in routers and in tests.
+
+## Response envelope
+
+```text
+success:  {"data": ..., "meta": {"page": null}}
+error:    {"meta": {"error": {"code", "message", "fields", "trace_id"}}}
+```
+
+- `meta.page` is filled only by paginated list endpoints.
+- `fields` appears only for validation failures: `[{"field": "limit", "message": "..."}]`.
+- `/chat/stream` returns plain text; a failure before the first token uses the error envelope.
+
+## Errors
+
+| Situation | Status | Code |
+|---|---|---|
+| Input fails validation | 400 | `VALIDATION_FAILED` |
+| Unknown path | 404 | `NOT_FOUND` |
+| Wrong method | 405 | `METHOD_NOT_ALLOWED` |
+| PDF with no extractable text | 422 | `EMPTY_DOCUMENT` |
+| LLM answered with an error | 502 | `LLM_RESPONSE_INVALID` |
+| Agent output could not be parsed | 502 | `AGENT_OUTPUT_INVALID` |
+| LLM unreachable | 503 | `LLM_UNAVAILABLE` |
+| Database unreachable | 503 | `DATABASE_UNAVAILABLE` |
+| LLM timed out | 504 | `LLM_TIMEOUT` |
+| Anything unexpected | 500 | `INTERNAL_ERROR` |
+
+- Code raises a named `AppError` subclass; only `handlers.py` builds error responses.
+- An `AppError` message is returned to the caller, so it never carries internal detail.
+- An unexpected error returns a generic message; the detail goes to the logs with the trace ID.
+
+## Adding an endpoint
+
+1. Add the path to `Routes` in `common/constants/routes.py`.
+2. Add the request and response models under `api/dto/`.
+3. Add the handler in `api/routes/`: parse, delegate to a service, return `ok(...)`.
+4. For a new failure, add an `ErrorCode` member and an `AppError` subclass.
+5. Test the success case and each failure in `tests/unit/test_api.py`.

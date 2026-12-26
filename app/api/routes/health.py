@@ -1,24 +1,30 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.dependencies import DbDep, SettingsDep
-from app.api.schemas import HealthResponse
+from app.api.dto.responses import HealthResponse
+from app.common.constants import Routes, Tags
+from app.common.enums import HealthStatus
+from app.common.exceptions import DatabaseUnavailableError
+from app.common.responses import ApiResponse, ok
 
-router = APIRouter(prefix="/health", tags=["Health"])
+router = APIRouter(tags=[Tags.HEALTH])
+
+_PING_QUERY = text("SELECT 1")
 
 
-@router.get("", response_model=HealthResponse)
-def liveness(settings: SettingsDep) -> HealthResponse:
+@router.get(Routes.HEALTH)
+def liveness(settings: SettingsDep) -> ApiResponse[HealthResponse]:
     """The process is up. Does not touch any dependency."""
-    return HealthResponse(status="ok", app=settings.app_name)
+    return ok(HealthResponse(status=HealthStatus.OK, app=settings.app_name))
 
 
-@router.get("/ready", response_model=HealthResponse)
-def readiness(settings: SettingsDep, db: DbDep) -> HealthResponse:
+@router.get(Routes.HEALTH_READY)
+def readiness(settings: SettingsDep, db: DbDep) -> ApiResponse[HealthResponse]:
     """The database is reachable."""
     try:
-        db.execute(text("SELECT 1"))
+        db.execute(_PING_QUERY)
     except SQLAlchemyError as error:
-        raise HTTPException(status_code=503, detail="Database is not reachable.") from error
-    return HealthResponse(status="ok", app=settings.app_name)
+        raise DatabaseUnavailableError from error
+    return ok(HealthResponse(status=HealthStatus.OK, app=settings.app_name))

@@ -29,7 +29,7 @@ class ChunkRepository:
         self.session.flush()
         return chunks
 
-    def similarity_search(self, embedding: list[float], limit: int = 5) -> list[Chunk]:
+    def similarity_search(self, embedding: list[float], limit: int) -> list[Chunk]:
         """Nearest chunks by cosine distance, closest first."""
         statement = select(Chunk).order_by(Chunk.embedding.cosine_distance(embedding)).limit(limit)
         return list(self.session.scalars(statement))

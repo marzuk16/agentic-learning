@@ -12,13 +12,16 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 
+_BARE_POSTGRES_DRIVER = "postgresql"
+_PSYCOPG3_DRIVER = "postgresql+psycopg"
+
 
 def build_engine(settings: Settings) -> Engine:
     url = make_url(settings.database_url.get_secret_value())
-    if url.drivername == "postgresql":
+    if url.drivername == _BARE_POSTGRES_DRIVER:
         # A bare "postgresql://" URL makes SQLAlchemy look for psycopg2.
         # This project installs psycopg 3, so select it explicitly.
-        url = url.set(drivername="postgresql+psycopg")
+        url = url.set(drivername=_PSYCOPG3_DRIVER)
     return create_engine(url, echo=settings.database_echo, pool_pre_ping=True)
 
 

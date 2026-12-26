@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator, Sequence
 
-from app.core.exceptions import LLMError
+from app.common.exceptions import LLMError
 from app.llm.base import LLMClient, LLMResponse, Message, TokenUsage
 from app.rag.embeddings import EmbeddingService
 from app.rag.models import Embedding, TextChunk

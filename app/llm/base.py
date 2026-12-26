@@ -7,27 +7,26 @@ providers live in sibling modules and are selected by `app.llm.factory`.
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Literal
 
-Role = Literal["system", "user", "assistant"]
+from app.common.enums import MessageRole
 
 
 @dataclass(frozen=True, slots=True)
 class Message:
-    role: Role
+    role: MessageRole
     content: str
 
     @classmethod
     def system(cls, content: str) -> "Message":
-        return cls("system", content)
+        return cls(MessageRole.SYSTEM, content)
 
     @classmethod
     def user(cls, content: str) -> "Message":
-        return cls("user", content)
+        return cls(MessageRole.USER, content)
 
     @classmethod
     def assistant(cls, content: str) -> "Message":
-        return cls("assistant", content)
+        return cls(MessageRole.ASSISTANT, content)
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +56,7 @@ class LLMResponse:
 class LLMClient(ABC):
     """A chat-completion backend.
 
-    Implementations raise only `app.core.exceptions.LLMError` subclasses, so
+    Implementations raise only `app.common.exceptions.LLMError` subclasses, so
     callers never need to know which SDK is underneath.
     """
 

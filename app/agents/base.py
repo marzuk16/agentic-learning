@@ -13,13 +13,19 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.core.exceptions import AgentOutputError
+from app.common.constants.units import MS_PER_SECOND
+from app.common.exceptions import AgentOutputError
 from app.llm.base import LLMClient, Message, TokenUsage
 
 logger = logging.getLogger(__name__)
 
 # Reasoning models such as Qwen3 emit their scratchpad in <think> tags.
 _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+# Structured output should be as deterministic as the model allows.
+_DETERMINISTIC_TEMPERATURE = 0.0
+# How many validation problems are quoted back in an `AgentOutputError`.
+_MAX_REPORTED_PROBLEMS = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,12 +49,11 @@ class StructuredAgent[OutputT: BaseModel]:
         started = time.perf_counter()
         response = self._llm.generate(
             [Message.system(self.system_prompt), Message.user(user_prompt)],
-            # Structured output should be as deterministic as the model allows,
-            # and reasoning adds minutes on a local model without improving JSON.
-            temperature=0.0,
+            temperature=_DETERMINISTIC_TEMPERATURE,
+            # Reasoning adds minutes on a local model without improving JSON.
             thinking=False,
         )
-        duration_ms = round((time.perf_counter() - started) * 1000)
+        duration_ms = round((time.perf_counter() - started) * MS_PER_SECOND)
 
         try:
             output = self.output_schema.model_validate_json(extract_json(response.content))
@@ -90,5 +95,5 @@ def _summarise(error: Exception) -> str:
             f"{'.'.join(str(part) for part in item['loc']) or 'root'}: {item['msg']}"
             for item in error.errors()
         ]
-        return "; ".join(problems[:3])
+        return "; ".join(problems[:_MAX_REPORTED_PROBLEMS])
     return str(error)

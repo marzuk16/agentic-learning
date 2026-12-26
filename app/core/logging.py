@@ -13,8 +13,24 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
+from app.common.middleware.trace_id import current_trace_id
+
 # Attributes every LogRecord has; anything else was passed via `extra=`.
 _STANDARD_ATTRS = frozenset(logging.makeLogRecord({}).__dict__) | {"message", "asctime"}
+
+
+_TRACE_ID_ATTR = "trace_id"
+
+
+class TraceIdFilter(logging.Filter):
+    """Stamps each record with the trace ID of the request being handled."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if getattr(record, _TRACE_ID_ATTR, None) is None:
+            trace_id = current_trace_id()
+            if trace_id is not None:
+                setattr(record, _TRACE_ID_ATTR, trace_id)
+        return True
 
 
 class JsonFormatter(logging.Formatter):
@@ -36,6 +52,7 @@ class JsonFormatter(logging.Formatter):
 def configure_logging(level: str = "INFO", *, json_output: bool = True) -> None:
     """Install a single stdout handler on the root logger (idempotent)."""
     handler = logging.StreamHandler(sys.stdout)
+    handler.addFilter(TraceIdFilter())
     handler.setFormatter(
         JsonFormatter()
         if json_output

@@ -10,7 +10,8 @@ from collections.abc import Callable
 
 from openai import OpenAI
 
-from app.core.config import LLMProvider, Settings
+from app.common.enums import LLMProvider
+from app.core.config import Settings
 from app.llm.base import LLMClient
 from app.llm.openai_compatible import OpenAICompatibleClient
 

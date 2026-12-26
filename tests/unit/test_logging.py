@@ -3,7 +3,8 @@ import logging
 
 import pytest
 
-from app.core.logging import JsonFormatter, configure_logging
+from app.common.middleware import trace_id as trace_id_module
+from app.core.logging import JsonFormatter, TraceIdFilter, configure_logging
 
 
 def test_json_formatter_includes_extra_fields() -> None:
@@ -31,3 +32,18 @@ def test_configure_logging_is_idempotent(capsys: pytest.CaptureFixture[str]) -> 
     finally:
         root.handlers[:] = saved_handlers
         root.setLevel(saved_level)
+
+
+def test_trace_id_filter_stamps_records_only_during_a_request() -> None:
+    outside = logging.makeLogRecord({"msg": "outside"})
+    TraceIdFilter().filter(outside)
+    assert not hasattr(outside, "trace_id")
+
+    token = trace_id_module._current_trace_id.set("abc123")
+    try:
+        inside = logging.makeLogRecord({"msg": "inside"})
+        TraceIdFilter().filter(inside)
+    finally:
+        trace_id_module._current_trace_id.reset(token)
+
+    assert inside.trace_id == "abc123"

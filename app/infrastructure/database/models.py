@@ -9,8 +9,8 @@ from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+from app.common.enums import ContentType
 from app.core.config import get_settings
-from app.rag.models import ContentType
 
 # The vector column width is fixed when the table is created, so it has to be
 # known when this module is imported. It is the one place that reads settings

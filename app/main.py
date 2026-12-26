@@ -4,21 +4,14 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from fastapi import FastAPI
 
 from app.agents.planner.agent import PlannerAgent
 from app.agents.reviewer.agent import ReviewerAgent
 from app.api.routes import chat, documents, health, search, workflows
+from app.common.exceptions.handlers import register_exception_handlers
+from app.common.middleware.trace_id import TraceIdMiddleware
 from app.core.config import get_settings
-from app.core.exceptions import (
-    AppError,
-    EmptyDocumentError,
-    LLMConnectionError,
-    LLMResponseError,
-    LLMTimeoutError,
-)
 from app.core.logging import configure_logging
 from app.infrastructure.database.session import build_engine, build_session_factory
 from app.llm.factory import create_llm_client
@@ -27,13 +20,8 @@ from app.workflows.plan_review import build_plan_review_graph
 
 logger = logging.getLogger(__name__)
 
-# Most specific first; anything else derived from AppError is a 500.
-_STATUS_BY_ERROR: list[tuple[type[AppError], int]] = [
-    (EmptyDocumentError, 422),
-    (LLMTimeoutError, 504),
-    (LLMConnectionError, 503),
-    (LLMResponseError, 502),
-]
+_APP_TITLE = "Agentic AI Platform"
+_LOG_APP_STARTED = "app.started"
 
 
 @asynccontextmanager
@@ -57,7 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         max_revisions=settings.workflow_max_revisions,
     )
     logger.info(
-        "app.started",
+        _LOG_APP_STARTED,
         extra={"llm_provider": settings.llm_provider.value, "llm_model": settings.llm_model},
     )
 
@@ -66,29 +54,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine.dispose()
 
 
-async def handle_app_error(request: Request, error: Exception) -> JSONResponse:
-    status = next(
-        (code for kind, code in _STATUS_BY_ERROR if isinstance(error, kind)),
-        500,
-    )
-    logger.warning(
-        "api.error",
-        extra={"path": request.url.path, "status": status, "error_type": type(error).__name__},
-    )
-    return JSONResponse(status_code=status, content={"detail": str(error)})
-
-
-async def handle_database_unavailable(request: Request, error: Exception) -> JSONResponse:
-    """OperationalError means the database could not be reached or dropped the
-    connection. The message is not returned: it can contain the connection URL."""
-    logger.error("api.database_unavailable", extra={"path": request.url.path})
-    return JSONResponse(status_code=503, content={"detail": "Database is not reachable."})
-
-
 def create_app() -> FastAPI:
-    app = FastAPI(title="Agentic AI Platform", lifespan=lifespan)
-    app.add_exception_handler(AppError, handle_app_error)
-    app.add_exception_handler(OperationalError, handle_database_unavailable)
+    app = FastAPI(title=_APP_TITLE, lifespan=lifespan)
+    app.add_middleware(TraceIdMiddleware)
+    register_exception_handlers(app)
 
     for module in (health, chat, documents, search, workflows):
         app.include_router(module.router)

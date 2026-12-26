@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import LLMProvider, Settings
+from app.common.enums import LLMProvider
+from app.core.config import Settings
 
 DB_URL = "postgresql+psycopg://user:secret@localhost/db"
 

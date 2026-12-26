@@ -5,7 +5,8 @@ from pathlib import Path
 
 import fitz
 
-from app.rag.models import ContentType, ContentUnit, LoadedDocument
+from app.common.enums import ContentType
+from app.rag.models import ContentUnit, LoadedDocument
 
 
 class Loader(ABC):
