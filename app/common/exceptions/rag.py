@@ -1,5 +1,3 @@
-from http import HTTPStatus
-
 from app.common.enums import ErrorCode
 from app.common.exceptions.base import AppError
 
@@ -14,7 +12,6 @@ class EmptyDocumentError(AppError):
     """
 
     code = ErrorCode.EMPTY_DOCUMENT
-    status = HTTPStatus.UNPROCESSABLE_ENTITY
 
     def __init__(self, source: str) -> None:
         self.source = source

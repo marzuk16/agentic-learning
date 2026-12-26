@@ -1,7 +1,5 @@
 """Every application error must declare how it is reported to API callers."""
 
-from http import HTTPStatus
-
 import pytest
 
 from app.common import exceptions
@@ -14,9 +12,14 @@ def app_errors() -> list[type[AppError]]:
 
 
 @pytest.mark.parametrize("error_type", app_errors())
-def test_error_declares_a_code_and_an_error_status(error_type: type[AppError]) -> None:
+def test_error_declares_a_code(error_type: type[AppError]) -> None:
     assert isinstance(error_type.code, ErrorCode)
-    assert error_type.status >= HTTPStatus.BAD_REQUEST
+
+
+@pytest.mark.parametrize("code", list(ErrorCode))
+def test_error_code_carries_an_error_status(code: ErrorCode) -> None:
+    assert code.status.is_client_error or code.status.is_server_error
+    assert code.value == code.name
 
 
 def test_only_the_base_error_is_an_internal_error() -> None:

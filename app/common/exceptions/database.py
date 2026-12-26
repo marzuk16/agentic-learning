@@ -1,5 +1,3 @@
-from http import HTTPStatus
-
 from app.common.constants import messages
 from app.common.enums import ErrorCode
 from app.common.exceptions.base import AppError
@@ -12,7 +10,6 @@ class DatabaseUnavailableError(AppError):
     """
 
     code = ErrorCode.DATABASE_UNAVAILABLE
-    status = HTTPStatus.SERVICE_UNAVAILABLE
 
     def __init__(self) -> None:
         super().__init__(messages.DATABASE_UNAVAILABLE)

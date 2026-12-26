@@ -28,10 +28,9 @@ logger = logging.getLogger(__name__)
 _LOG_API_ERROR = "api.error"
 _LOG_UNEXPECTED_ERROR = "api.unexpected_error"
 
-_CODE_BY_STATUS: dict[int, ErrorCode] = {
-    HTTPStatus.NOT_FOUND: ErrorCode.NOT_FOUND,
-    HTTPStatus.METHOD_NOT_ALLOWED: ErrorCode.METHOD_NOT_ALLOWED,
-}
+# Codes for failures the framework raises itself, looked up by their status.
+_FRAMEWORK_CODES = (ErrorCode.NOT_FOUND, ErrorCode.METHOD_NOT_ALLOWED)
+_CODE_BY_STATUS: dict[int, ErrorCode] = {code.status: code for code in _FRAMEWORK_CODES}
 
 # Validation locations start with where the value came from ("body", "query").
 _LOCATION_PREFIX_LENGTH = 1
@@ -41,11 +40,14 @@ _FIELD_PATH_SEPARATOR = "."
 def error_response(
     request: Request,
     *,
-    status: int,
     code: ErrorCode,
     message: str,
     fields: list[FieldError] | None = None,
+    status: int | None = None,
 ) -> JSONResponse:
+    """Build the error envelope. The status comes from `code` unless the
+    framework already chose one that has no code of its own."""
+    status = code.status if status is None else status
     trace_id = request_trace_id(request)
     body = ErrorResponse(
         meta=ErrorMeta(
@@ -58,17 +60,21 @@ def error_response(
     )
 
 
-def _log_expected(request: Request, status: int, code: ErrorCode) -> None:
+def _log_expected(request: Request, code: ErrorCode, status: int | None = None) -> None:
     logger.warning(
         _LOG_API_ERROR,
-        extra={"path": request.url.path, "status": int(status), "code": code.value},
+        extra={
+            "path": request.url.path,
+            "status": int(code.status if status is None else status),
+            "code": code.value,
+        },
     )
 
 
 async def handle_app_error(request: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, AppError)
-    _log_expected(request, error.status, error.code)
-    return error_response(request, status=error.status, code=error.code, message=str(error))
+    _log_expected(request, error.code)
+    return error_response(request, code=error.code, message=str(error))
 
 
 async def handle_database_unavailable(request: Request, error: Exception) -> JSONResponse:
@@ -78,10 +84,9 @@ async def handle_database_unavailable(request: Request, error: Exception) -> JSO
 
 async def handle_validation_error(request: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, RequestValidationError)
-    _log_expected(request, HTTPStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED)
+    _log_expected(request, ErrorCode.VALIDATION_FAILED)
     return error_response(
         request,
-        status=HTTPStatus.BAD_REQUEST,
         code=ErrorCode.VALIDATION_FAILED,
         message=messages.VALIDATION_FAILED,
         fields=[
@@ -95,8 +100,8 @@ async def handle_http_exception(request: Request, error: Exception) -> JSONRespo
     """Raised by the framework itself, e.g. for an unknown path."""
     assert isinstance(error, HTTPException)
     code = _CODE_BY_STATUS.get(error.status_code, _fallback_code(error.status_code))
-    _log_expected(request, error.status_code, code)
-    return error_response(request, status=error.status_code, code=code, message=str(error.detail))
+    _log_expected(request, code, error.status_code)
+    return error_response(request, code=code, message=str(error.detail), status=error.status_code)
 
 
 async def handle_unexpected_error(request: Request, error: Exception) -> JSONResponse:
@@ -113,7 +118,6 @@ async def handle_unexpected_error(request: Request, error: Exception) -> JSONRes
     )
     return error_response(
         request,
-        status=HTTPStatus.INTERNAL_SERVER_ERROR,
         code=ErrorCode.INTERNAL_ERROR,
         message=messages.INTERNAL_ERROR,
     )

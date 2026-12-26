@@ -1,5 +1,3 @@
-from http import HTTPStatus
-
 from app.common.enums import ErrorCode
 from app.common.exceptions.base import AppError
 
@@ -8,7 +6,6 @@ class AgentOutputError(AppError):
     """An agent's LLM output could not be parsed into its output schema."""
 
     code = ErrorCode.AGENT_OUTPUT_INVALID
-    status = HTTPStatus.BAD_GATEWAY
 
     def __init__(
         self,

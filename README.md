@@ -54,8 +54,8 @@ What works today:
   long-lived objects are built once at startup in `app/main.py`, services are
   assembled per request, and routes receive them ready to use.
 
-Errors derive from `AppError`. Each one declares its own error code and HTTP
-status, and they are turned into responses in one place
+Errors derive from `AppError`. Each one declares an error code, which carries
+its HTTP status, and they are turned into responses in one place
 (`app/common/exceptions/handlers.py`): LLM unreachable is 503, LLM timeout 504,
 LLM error 502, a PDF with no text 422, invalid input 400.
 

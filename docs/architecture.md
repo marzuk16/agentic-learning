@@ -8,7 +8,7 @@ Shared code is grouped by kind under `app/common/`.
 |---|---|---|
 | `common/enums/` | Every enum | One file per concern, re-exported from `__init__.py` |
 | `common/constants/` | Route paths, limits, messages, header names | Plain `Final` values |
-| `common/exceptions/` | `AppError` and its subclasses, plus `handlers.py` | Each error declares `code` and `status` |
+| `common/exceptions/` | `AppError` and its subclasses, plus `handlers.py` | Each error declares its `code` |
 | `common/responses/` | The response envelope | Used by every JSON endpoint |
 | `common/middleware/` | Trace ID | |
 | `api/dto/requests/` | Request bodies | One file per feature |
@@ -61,6 +61,7 @@ error:    {"meta": {"error": {"code", "message", "fields", "trace_id"}}}
 | Anything unexpected | 500 | `INTERNAL_ERROR` |
 
 - Code raises a named `AppError` subclass; only `handlers.py` builds error responses.
+- The HTTP status belongs to the `ErrorCode` member, so an exception declares only its code.
 - An `AppError` message is returned to the caller, so it never carries internal detail.
 - An unexpected error returns a generic message; the detail goes to the logs with the trace ID.
 
@@ -69,5 +70,5 @@ error:    {"meta": {"error": {"code", "message", "fields", "trace_id"}}}
 1. Add the path to `Routes` in `common/constants/routes.py`.
 2. Add the request and response models under `api/dto/`.
 3. Add the handler in `api/routes/`: parse, delegate to a service, return `ok(...)`.
-4. For a new failure, add an `ErrorCode` member and an `AppError` subclass.
+4. For a new failure, add an `ErrorCode` member with its status, and an `AppError` subclass.
 5. Test the success case and each failure in `tests/unit/test_api.py`.
